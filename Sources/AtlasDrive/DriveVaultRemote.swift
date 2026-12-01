@@ -163,7 +163,7 @@ public final class DriveVaultRemote: VaultRemote {
         form.appendField(name: "mime_type", value: mime)
         form.appendField(name: "encrypted_file_key", value: try DriveFileCrypto.seal(dek: dek, toPublicKey: active.publicKey))
         form.appendField(name: "key_version", value: String(active.version))
-        form.appendFile(name: "file", fileName: name, mimeType: "application/octet-stream", data: try DriveFileCrypto.encrypt(data, dek: dek))
+        form.appendFile(name: "file", fileName: name, mimeType: "application/octet-stream", data: try DriveFileCrypto.encryptNEB1(data, dek: dek))
         let file: FileDTO = try await http.json("POST", "/api/v1/drive/files/upload", multipart: form)
         deks[file.id] = dek
         names[file.id] = name
@@ -176,7 +176,7 @@ public final class DriveVaultRemote: VaultRemote {
         // No `metadata` part: autosave would apply its title as a rename, and the name is managed
         // by `move`.
         form.appendFile(name: "file", fileName: names[id] ?? "file", mimeType: "application/octet-stream",
-                        data: try DriveFileCrypto.encrypt(data, dek: dek))
+                        data: try DriveFileCrypto.encryptNEB1(data, dek: dek))
         let file: FileDTO = try await http.json("PUT", "/api/v1/drive/files/\(id)/autosave",
                                                  query: [URLQueryItem(name: "expectedContentVersion", value: String(expectedVersion))],
                                                  multipart: form)
