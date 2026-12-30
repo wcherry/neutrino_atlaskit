@@ -167,6 +167,11 @@ public final class DriveVaultRemote: VaultRemote {
         let file: FileDTO = try await http.json("POST", "/api/v1/drive/files/upload", multipart: form)
         deks[file.id] = dek
         names[file.id] = name
+        // Everyone else the folder says must open its files: a folder link, a personal access token's
+        // agent, the owner of a shared folder (neutrino#363). Best effort; it never fails the create.
+        if let token = try? await tokens.accessToken(forceRefresh: false) {
+            await FolderKeyRecipients.sealNewFile(fileID: file.id, dek: dek, folderID: folderID, baseURL: http.apiRoot, token: token, session: session)
+        }
         return RemoteFile(id: file.id, path: path, version: file.contentVersion)
     }
 
@@ -256,6 +261,12 @@ struct HTTP {
     let baseURL: URL
     let tokens: AccessTokenSource
     let session: URLSession
+
+    /// `baseURL` as NeutrinoShared's helpers take it: they append `/api/v1/…` to it.
+    var apiRoot: String {
+        let root = baseURL.absoluteString
+        return root.hasSuffix("/") ? String(root.dropLast()) : root
+    }
 
     func json<T: Decodable>(_ method: String, _ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil,
                             multipart: MultipartFormBody? = nil) async throws -> T {
